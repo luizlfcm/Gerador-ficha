@@ -248,6 +248,7 @@ a{color:inherit}
         <input type="text" id="campo-busca" placeholder="Buscar por produto, empresa ou categoria..." oninput="renderLista()">
       </div>
       <p class="contador" id="contador-text"></p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0"><button class="btn-primary" onclick="exportarBackup()">⬇ Exportar backup</button><label class="btn-primary" style="cursor:pointer">↑ Restaurar backup<input type="file" accept=".json,application/json" onchange="importarBackup(event)" hidden></label></div><p style="font-size:.78rem;color:#64748b;margin-bottom:12px">Fichas salvas neste navegador. Faça backups periódicos. A restauração adiciona cópias sem apagar seus documentos.</p>
       <div class="grid" id="grid-fichas"></div>
       <div class="empty" id="empty-state" style="display:none">
         <div class="empty-icon">📄</div>
@@ -350,7 +351,7 @@ a{color:inherit}
                 <img id="logo-preview" class="logo-preview" src="" alt="Logo" style="display:none">
                 <label class="btn-upload" id="btn-upload-label">
                   📎 Enviar logo (PNG/JPG, máx 2MB)
-                  <input type="file" id="logo-input" accept="image/*" onchange="carregarLogo(event)" style="display:none">
+                  <input type="file" id="logo-input" accept="image/png,image/jpeg,image/webp" onchange="carregarLogo(event)" style="display:none">
                 </label>
                 <button type="button" class="btn-remover-logo" id="btn-remover-logo" onclick="removerLogo()" style="display:none">✕ Remover</button>
               </div>
@@ -381,6 +382,23 @@ a{color:inherit}
           </div>
         </div>
 
+        <div class="secao-header" onclick="toggleSecao('controle')" style="margin-top:10px"><span>📋 Controle técnico, segurança e rastreabilidade</span><span class="secao-seta aberta" id="seta-controle">▾</span></div>
+        <div class="secao-corpo aberta" id="corpo-controle">
+          <p style="font-size:.82rem;color:#64748b;line-height:1.5;margin-bottom:12px">Use dados validados por profissional habilitado. A ficha técnica não é uma FDS (Ficha com Dados de Segurança), laudo de ensaio ou documento de regularização sanitária.</p>
+          <div class="campo"><label for="codigoProduto">Código / SKU</label><input id="codigoProduto" maxlength="80" placeholder="Código interno"></div>
+          <div class="campo"><label for="revisao">Revisão / versão</label><input id="revisao" maxlength="40" placeholder="Ex.: Rev. 01"></div>
+          <div class="campo"><label for="responsavel">Responsável técnico e registro profissional, se aplicável</label><input id="responsavel" maxlength="180"></div>
+          <div class="campo"><label for="cnpj">CNPJ / identificação do fabricante</label><input id="cnpj" maxlength="40"></div>
+          <div class="campo"><label for="endereco">Endereço completo</label><textarea id="endereco" rows="2"></textarea></div>
+          <div class="campo"><label for="regularizacao">Identificação da regularização aplicável (se válida)</label><input id="regularizacao" maxlength="150"></div>
+          <div class="campo"><label for="embalagem">Apresentação / embalagem / conteúdo</label><textarea id="embalagem" rows="2" placeholder="Material compatível, volume, tampa"></textarea></div>
+          <div class="campo"><label for="viscosidade">Viscosidade e condições do ensaio</label><input id="viscosidade" placeholder="Método, temperatura, unidade e valor medidos"></div>
+          <div class="campo"><label for="especificacoes">Especificações e métodos de controle de qualidade</label><textarea id="especificacoes" rows="3" placeholder="Critérios validados, método, faixas e frequência"></textarea></div>
+          <div class="campo"><label for="diluicao">Diluição e tempo de contato (quando aplicável)</label><textarea id="diluicao" rows="2"></textarea></div>
+          <div class="campo"><label for="restricoes">Restrições, incompatibilidades e superfícies</label><textarea id="restricoes" rows="3"></textarea></div>
+          <div class="campo"><label for="seguranca">Precauções, EPIs e referência da FDS</label><textarea id="seguranca" rows="3" placeholder="Transcreva orientações técnicas validadas; não invente"></textarea></div>
+          <div class="campo"><label for="lote">Lote, fabricação e rastreabilidade (se referente a um lote)</label><textarea id="lote" rows="2"></textarea></div>
+        </div>
         <div class="form-acoes" style="margin-top:18px">
           <button class="btn-salvar" id="btn-salvar-form" onclick="salvarFicha()">✓ Gerar Ficha Técnica</button>
           <button class="btn-cancelar" onclick="irParaLista()">Cancelar</button>
@@ -444,10 +462,10 @@ let idExcluindo = null;
 let fichaAtual = null;
 
 function carregarStorage() {
-  try { return JSON.parse(localStorage.getItem(CHAVE) || '[]'); } catch { return []; }
+  try { const d=JSON.parse(localStorage.getItem(CHAVE) || '[]'); return Array.isArray(d)?d.filter(x=>x&&typeof x.id==='string'&&/^[a-z0-9]+$/i.test(x.id)):[]; } catch { return []; }
 }
 function salvarStorage() {
-  try { localStorage.setItem(CHAVE, JSON.stringify(fichas)); } catch { mostrarToast('⚠️ Erro ao salvar no navegador'); }
+  try { localStorage.setItem(CHAVE, JSON.stringify(fichas)); return true; } catch { mostrarToast('⚠️ Armazenamento indisponível. Exporte um backup antes de sair.'); return false; }
 }
 
 // ── CAMPOS ────────────────────────────────────────────────────
@@ -455,7 +473,8 @@ const CAMPOS = [
   'nomeProduto','categoria','descricao','composicao','aplicacao','beneficios',
   'modoDeUso','armazenamento','validade',
   'cor','odor','aparencia','ph','densidade','solubilidade',
-  'nomeEmpresa','telefone','whatsapp','email','site','cidade','estado'
+  'nomeEmpresa','telefone','whatsapp','email','site','cidade','estado',
+  'codigoProduto','revisao','responsavel','cnpj','endereco','regularizacao','embalagem','viscosidade','especificacoes','diluicao','restricoes','seguranca','lote'
 ];
 let logoBase64 = '';
 
@@ -504,6 +523,7 @@ function limparErros() {
 function carregarLogo(e) {
   const file = e.target.files[0];
   if (!file) return;
+  if (!['image/png','image/jpeg','image/webp'].includes(file.type)) { mostrarToast('Use PNG, JPEG ou WebP.'); return; }
   if (file.size > 2 * 1024 * 1024) { mostrarToast('⚠️ Logo deve ter no máximo 2MB'); return; }
   const reader = new FileReader();
   reader.onload = ev => {
@@ -575,6 +595,7 @@ function validar(d) {
   if (!d.nomeProduto) { marcarErro('nomeProduto','Obrigatório'); ok = false; }
   if (!d.categoria)   { marcarErro('categoria','Obrigatório'); ok = false; }
   if (!d.nomeEmpresa) { marcarErro('nomeEmpresa','Obrigatório'); ok = false; }
+  if(d.email && !document.getElementById('email').checkValidity()){alert('Confira o e-mail do fabricante.');ok=false}
   return ok;
 }
 function marcarErro(k, msg) {
@@ -602,7 +623,7 @@ function salvarFicha() {
     fichaAtual = nova;
     mostrarToast('✅ Ficha criada com sucesso!');
   }
-  salvarStorage();
+  if(!salvarStorage()) alert('Ficha mantida apenas nesta sessão. Exporte um backup para não perder os dados.');
   irParaPreview(fichaAtual);
 }
 
@@ -644,14 +665,14 @@ function renderLista() {
   empty.style.display = 'none';
 
   if (filtradas.length === 0) {
-    grid.innerHTML = `<p style="color:#94a3b8;font-size:.88rem;padding:20px 0">Nenhum resultado para "<strong>${busca}</strong>"</p>`;
+    grid.innerHTML = `<p style="color:#94a3b8;font-size:.88rem;padding:20px 0">Nenhum resultado para "<strong>${esc(busca)}</strong>"</p>`;
     return;
   }
 
   grid.innerHTML = filtradas.map(f => {
-    const inicial = f.logo
-      ? `<img src="${f.logo}" alt="logo">`
-      : (f.nomeEmpresa || '?')[0].toUpperCase();
+    const inicial = logoSeguro(f.logo)
+      ? `<img src="${esc(f.logo)}" alt="logo">`
+      : esc((f.nomeEmpresa || '?')[0].toUpperCase());
     const desc = f.descricao ? `<p class="card-desc">${esc(f.descricao)}</p>` : '';
     const tag  = f.categoria ? `<span class="tag">🏷 ${esc(f.categoria)}</span>` : '';
     return `
@@ -681,11 +702,11 @@ function gerarHTMLFicha(f) {
   const fmtData = iso => new Date(iso).toLocaleDateString('pt-BR');
   const ref = f.id.slice(0, 8).toUpperCase();
 
-  const logoHtml = f.logo
-    ? `<img src="${f.logo}" alt="Logo" style="width:54px;height:54px;object-fit:contain;border-radius:10px;padding:4px">`
-    : `<div class="ft-inicial">${(f.nomeEmpresa||'?')[0].toUpperCase()}</div>`;
+  const logoHtml = logoSeguro(f.logo)
+    ? `<img src="${esc(f.logo)}" alt="Logo" style="width:54px;height:54px;object-fit:contain;border-radius:10px;padding:4px">`
+    : `<div class="ft-inicial">${esc((f.nomeEmpresa||'?')[0].toUpperCase())}</div>`;
 
-  const temFisquim = [f.cor,f.odor,f.aparencia,f.ph,f.densidade,f.solubilidade].some(v=>v?.trim());
+  const temFisquim = [f.cor,f.odor,f.aparencia,f.ph,f.densidade,f.solubilidade,f.viscosidade].some(v=>v?.trim());
 
   const linhaFQ = (label, val) => val?.trim()
     ? `<tr><td>${label}</td><td style="font-size:11.5px;color:#334155;padding:6px 10px;border-bottom:1px solid #f1f5f9">${esc(val)}</td></tr>` : '';
@@ -698,7 +719,7 @@ function gerarHTMLFicha(f) {
 
   const infoRodape = [
     ['Empresa', f.nomeEmpresa], ['Telefone', f.telefone], ['WhatsApp', f.whatsapp],
-    ['E-mail', f.email], ['Site', f.site], ['Localização', local]
+    ['E-mail', f.email], ['Site', f.site], ['Localização', local], ['CNPJ', f.cnpj], ['Endereço', f.endereco], ['Responsável técnico', f.responsavel], ['Regularização', f.regularizacao]
   ].filter(([,v])=>v?.trim())
    .map(([k,v])=>`<div class="ft-rodape-item"><span class="ft-rodape-chave">${k}:</span><span class="ft-rodape-valor">${esc(v)}</span></div>`)
    .join('');
@@ -717,7 +738,7 @@ function gerarHTMLFicha(f) {
       <div class="ft-doc-info">
         <div class="ft-badge">Ficha Técnica</div>
         <div class="ft-doc-meta">Emissão: ${fmtData(f.criadaEm)}</div>
-        <div class="ft-doc-ref">Ref.: ${ref}</div>
+        <div class="ft-doc-ref">Ref.: ${ref}</div><div class="ft-doc-meta">Revisão: ${esc(f.revisao)||"não informada"}</div><div class="ft-doc-meta">Atualização: ${fmtData(f.atualizadaEm||f.criadaEm)}</div>
       </div>
     </div>
     <div class="ft-banner">
@@ -747,6 +768,7 @@ function gerarHTMLFicha(f) {
           ${linhaFQ('pH', f.ph)}
           ${linhaFQ('Densidade', f.densidade)}
           ${linhaFQ('Solubilidade', f.solubilidade)}
+          ${linhaFQ('Viscosidade / método', f.viscosidade)}
         </tbody>
       </table>
     </div>
@@ -768,6 +790,14 @@ function gerarHTMLFicha(f) {
 
   ${secao('Benefícios', f.beneficios, 'ft-box-verde')}
   ${secao('Modo de Uso', f.modoDeUso, 'ft-box-azul')}
+  ${secao('Código do produto',f.codigoProduto)}
+  ${secao('Embalagem e apresentação',f.embalagem)}
+  ${secao('Diluição e contato',f.diluicao)}
+  ${secao('Controle de qualidade',f.especificacoes)}
+  ${secao('Restrições e incompatibilidades',f.restricoes)}
+  ${secao('Precauções e referência da FDS',f.seguranca)}
+  ${secao('Lote e rastreabilidade',f.lote)}
+  <div class="ft-secao"><p class="ft-texto">Documento técnico informativo, baseado nos dados fornecidos pelo emitente. Não substitui a FDS, laudos ou regularização aplicável. Revise as informações antes de emitir.</p></div>
   ${f.armazenamento?.trim() ? `
   <div class="ft-secao">
     <div class="ft-secao-titulo"><div class="ft-acento"></div><span class="ft-secao-label">Armazenamento e Conservação</span><div class="ft-secao-linha"></div></div>
@@ -795,25 +825,38 @@ async function exportarPDF() {
   spinner.classList.add('ativo');
 
   try {
-    const canvas = await html2canvas(el, {
-      scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false
-    });
-
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
-    const pw = pdf.internal.pageSize.getWidth();
-    const ph = pdf.internal.pageSize.getHeight();
-    const ratio = pw / canvas.width;
-    const imgH = canvas.height * ratio;
-    const img = canvas.toDataURL('image/jpeg', 0.92);
-
-    let y = 0;
-    while (y < imgH) {
-      if (y > 0) pdf.addPage();
-      pdf.addImage(img, 'JPEG', 0, -y, pw, imgH);
-      y += ph;
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    const f=fichaAtual, pw=210, left=15, right=195, maxWidth=180;
+    let y=26, page=1;
+    function header(){
+      pdf.setFillColor(20,43,64);pdf.rect(0,0,210,18,'F');pdf.setTextColor(255,255,255);pdf.setFont('helvetica','bold');pdf.setFontSize(11);
+      pdf.text('FICHA TÉCNICA • '+(f.nomeProduto||'Produto').slice(0,70),left,11,{maxWidth:180});
+      pdf.setTextColor(35,48,65);
     }
-
+    function footer(){
+      pdf.setDrawColor(210,220,230);pdf.line(left,280,right,280);pdf.setFontSize(9);pdf.setFont('helvetica','normal');pdf.setTextColor(80,90,105);
+      pdf.text('Ref. '+f.id.slice(0,8).toUpperCase()+'  •  Rev. '+(f.revisao||'não informada').slice(0,40),left,286);
+      pdf.text('Página '+page,right,286,{align:'right'});
+    }
+    function space(h){if(y+h>274){footer();pdf.addPage();page++;header();y=26}}
+    function section(label,val){
+      if(!String(val||'').trim())return;
+      space(14);pdf.setFontSize(11);pdf.setFont('helvetica','bold');pdf.setTextColor(26,86,117);pdf.text(label,left,y);y+=6;
+      pdf.setFont('helvetica','normal');pdf.setFontSize(10.5);pdf.setTextColor(35,48,65);
+      const lines=pdf.splitTextToSize(String(val),maxWidth);
+      for(const line of lines){space(5);pdf.setFont('helvetica','normal');pdf.setFontSize(10.5);pdf.setTextColor(35,48,65);pdf.text(line,left,y);y+=5}
+      y+=4;
+    }
+    header();
+    if(logoSeguro(f.logo)){try{const props=pdf.getImageProperties(f.logo);const sc=Math.min(30/props.width,20/props.height);pdf.addImage(f.logo,props.fileType||'PNG',left,y,props.width*sc,props.height*sc);y+=24}catch(e){}}
+    section('Identificação', [f.nomeEmpresa,f.categoria,f.codigoProduto,f.revisao?'Revisão: '+f.revisao:'', 'Emissão: '+new Date(f.criadaEm).toLocaleDateString('pt-BR'),'Atualização: '+new Date(f.atualizadaEm||f.criadaEm).toLocaleDateString('pt-BR')].filter(Boolean).join(' | '));
+    section('Descrição',f.descricao);section('Composição',f.composicao);section('Aplicações',f.aplicacao);section('Benefícios',f.beneficios);
+    section('Características físico-químicas',[['Cor',f.cor],['Odor',f.odor],['Aparência',f.aparencia],['pH',f.ph],['Densidade',f.densidade],['Solubilidade',f.solubilidade],['Viscosidade / método',f.viscosidade]].filter(x=>x[1]).map(x=>x.join(': ')).join('\n'));
+    for(const [label,k] of [['Modo de uso','modoDeUso'],['Diluição e contato','diluicao'],['Embalagem e apresentação','embalagem'],['Armazenamento','armazenamento'],['Validade','validade'],['Controle de qualidade','especificacoes'],['Restrições e incompatibilidades','restricoes'],['Precauções e referência da FDS','seguranca'],['Rastreabilidade','lote']])section(label,f[k]);
+    section('Fabricante',[['Empresa',f.nomeEmpresa],['CNPJ',f.cnpj],['Endereço',f.endereco],['Localização',[f.cidade,f.estado].filter(Boolean).join(' - ')],['Telefone',f.telefone],['WhatsApp',f.whatsapp],['E-mail',f.email],['Site',f.site],['Responsável técnico',f.responsavel],['Regularização',f.regularizacao]].filter(x=>x[1]).map(x=>x.join(': ')).join('\n'));
+    section('Aviso','Documento informativo baseado nos dados fornecidos pelo emitente. Não substitui FDS, laudos nem regularização. Revise os dados antes da emissão.');
+    footer();
     const nome = (fichaAtual.nomeProduto || 'ficha-tecnica').replace(/[^a-zA-Z0-9]/g,'_');
     pdf.save(nome + '.pdf');
     mostrarToast('✅ PDF exportado com sucesso!');
@@ -822,6 +865,30 @@ async function exportarPDF() {
   } finally {
     spinner.classList.remove('ativo');
   }
+}
+
+
+function logoSeguro(v){return typeof v==='string'&&/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)&&v.length<3000000}
+function exportarBackup(){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({versao:2,fichas},null,2)],{type:'application/json'}));a.download='fichas-tecnicas-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function importarBackup(event){
+ const file=event.target.files?.[0];event.target.value='';if(!file)return;
+ try{
+  if(file.size>12*1024*1024)throw Error('Arquivo acima de 12 MB.');
+  const parsed=JSON.parse(await file.text()),arr=Array.isArray(parsed)?parsed:parsed.fichas;
+  if(!Array.isArray(arr)||arr.length>500)throw Error('Formato de backup inválido.');
+  const novos=arr.map(x=>{
+    if(!x||typeof x!=='object'||!['nomeProduto','nomeEmpresa','categoria'].every(k=>typeof x[k]==='string'&&x[k].trim()))throw Error('Ficha incompleta.');
+    const d=Object.fromEntries(CAMPOS.map(k=>[k,typeof x[k]==='string'?x[k].slice(0,20000):'']));
+    const now=new Date().toISOString();
+    return {...d,logo:logoSeguro(x.logo)?x.logo:'',id:gerarId(),criadaEm:now,atualizadaEm:now};
+  });
+  if(!novos.length){mostrarToast('Backup sem fichas.');return}
+  if(!confirm('Adicionar '+novos.length+' fichas como cópias? Nenhuma ficha atual será apagada.'))return;
+  const anterior=fichas;fichas=[...novos,...fichas];if(!salvarStorage()){fichas=anterior;return}
+  renderLista();mostrarToast('Backup restaurado.');
+ }catch(e){mostrarToast('Não foi possível restaurar: '+e.message)}
 }
 
 // ── UTILITÁRIOS ───────────────────────────────────────────────
