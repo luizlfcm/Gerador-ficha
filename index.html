@@ -382,8 +382,8 @@ a{color:inherit}
           </div>
         </div>
 
-        <div class="secao-header" onclick="toggleSecao('controle')" style="margin-top:10px"><span>📋 Controle técnico, segurança e rastreabilidade</span><span class="secao-seta aberta" id="seta-controle">▾</span></div>
-        <div class="secao-corpo aberta" id="corpo-controle">
+        <div class="secao-header" onclick="toggleSecao('controle')" style="margin-top:10px"><span>📋 Controle técnico, segurança e rastreabilidade</span><span class="secao-seta" id="seta-controle">▾</span></div>
+        <div class="secao-corpo" id="corpo-controle">
           <p style="font-size:.82rem;color:#64748b;line-height:1.5;margin-bottom:12px">Use dados validados por profissional habilitado. A ficha técnica não é uma FDS (Ficha com Dados de Segurança), laudo de ensaio ou documento de regularização sanitária.</p>
           <div class="campo"><label for="codigoProduto">Código / SKU</label><input id="codigoProduto" maxlength="80" placeholder="Código interno"></div>
           <div class="campo"><label for="revisao">Revisão / versão</label><input id="revisao" maxlength="40" placeholder="Ex.: Rev. 01"></div>
@@ -451,7 +451,7 @@ a{color:inherit}
 
 <!-- SCRIPT jsPDF (CDN) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
 
 <script>
 // ── ESTADO ───────────────────────────────────────────────────
@@ -850,7 +850,7 @@ async function exportarPDF() {
     }
     header();
     if(logoSeguro(f.logo)){try{const props=pdf.getImageProperties(f.logo);const sc=Math.min(30/props.width,20/props.height);pdf.addImage(f.logo,props.fileType||'PNG',left,y,props.width*sc,props.height*sc);y+=24}catch(e){}}
-    section('Identificação', [f.nomeEmpresa,f.categoria,f.codigoProduto,f.revisao?'Revisão: '+f.revisao:'', 'Emissão: '+new Date(f.criadaEm).toLocaleDateString('pt-BR'),'Atualização: '+new Date(f.atualizadaEm||f.criadaEm).toLocaleDateString('pt-BR')].filter(Boolean).join(' | '));
+    section('Identificação', [f.nomeProduto,f.nomeEmpresa,f.categoria,f.codigoProduto,f.revisao?'Revisão: '+f.revisao:'', 'Emissão: '+new Date(f.criadaEm).toLocaleDateString('pt-BR'),'Atualização: '+new Date(f.atualizadaEm||f.criadaEm).toLocaleDateString('pt-BR')].filter(Boolean).join(' | '));
     section('Descrição',f.descricao);section('Composição',f.composicao);section('Aplicações',f.aplicacao);section('Benefícios',f.beneficios);
     section('Características físico-químicas',[['Cor',f.cor],['Odor',f.odor],['Aparência',f.aparencia],['pH',f.ph],['Densidade',f.densidade],['Solubilidade',f.solubilidade],['Viscosidade / método',f.viscosidade]].filter(x=>x[1]).map(x=>x.join(': ')).join('\n'));
     for(const [label,k] of [['Modo de uso','modoDeUso'],['Diluição e contato','diluicao'],['Embalagem e apresentação','embalagem'],['Armazenamento','armazenamento'],['Validade','validade'],['Controle de qualidade','especificacoes'],['Restrições e incompatibilidades','restricoes'],['Precauções e referência da FDS','seguranca'],['Rastreabilidade','lote']])section(label,f[k]);
